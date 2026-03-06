@@ -22,6 +22,7 @@ import (
 
 func init() {
 	pxyConfs := []v1.ProxyConfigurer{
+		&v1.TCPProxyConfig{},
 		&v1.STCPProxyConfig{},
 	}
 	for _, cfg := range pxyConfs {

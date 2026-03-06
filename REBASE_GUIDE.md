@@ -4,7 +4,7 @@ This guide helps AI code agents (Claude Code, GitHub Copilot, etc.) and develope
 
 ## Branch Purpose
 
-This is a **stripped-down AV-safe build** of FRP containing **only STCP and SUDP proxy types** with TCP and QUIC transports. Features that commonly trigger antivirus heuristic detections have been removed.
+This is a **stripped-down AV-safe build** of FRP containing **TCP, UDP, STCP, and SUDP proxy types** with TCP and QUIC transports. Features that commonly trigger antivirus heuristic detections have been removed. The default `loginFailExit` is set to `false` so frpc always retries connecting.
 
 ## What Was Removed and Why
 
@@ -17,7 +17,6 @@ This is a **stripped-down AV-safe build** of FRP containing **only STCP and SUDP
 | Virtual Network (TUN) | TUN device creation triggers AV | `pkg/vnet/`, `pkg/plugin/client/virtual_net.go`, `pkg/plugin/visitor/virtual_net.go` |
 | SOCKS5 Proxy Plugin | SOCKS proxy triggers AV | `pkg/plugin/client/socks5.go` |
 | HTTP Proxy Plugin | HTTP proxy triggers AV | `pkg/plugin/client/http_proxy.go` |
-| TCP/UDP Proxy Types | Port forwarding at TCP/UDP level triggers AV | `server/proxy/tcp.go`, `server/proxy/udp.go`, `client/proxy/udp.go` |
 | HTTP/HTTPS Proxy Types | Vhost proxying triggers AV | `server/proxy/http.go`, `server/proxy/https.go` |
 | TCPMUX Proxy Type | TCP multiplexing proxy triggers AV | `server/proxy/tcpmux.go` |
 | KCP Transport | KCP protocol triggers AV | `pkg/util/net/kcp.go` |
@@ -30,6 +29,8 @@ This is a **stripped-down AV-safe build** of FRP containing **only STCP and SUDP
 
 ### What We Kept
 
+- **TCP proxy** (server + client) for basic TCP port forwarding
+- **UDP proxy** (server + client) for basic UDP port forwarding
 - **STCP proxy** (server + client + visitor) with encryption/compression
 - **SUDP proxy** (server + client + visitor) with encryption/compression
 - **TCP transport** (default, with TLS support)
@@ -83,7 +84,7 @@ This is a **stripped-down AV-safe build** of FRP containing **only STCP and SUDP
 | `server/service.go` | Keep our stripped version. Only accept upstream changes to TCP/QUIC listener setup, TLS handling, and connection dispatch. Reject KCP, WebSocket, SSH, vhost, dashboard additions. |
 | `client/service.go` | Keep our stripped version. Only accept upstream changes to login/reconnect logic. Reject vnet, web server additions. |
 | `client/connector.go` | Keep our stripped version. Only accept changes to TCP/QUIC connection logic. Reject websocket/wss/kcp. |
-| `pkg/config/v1/proxy.go` | Keep only STCP/SUDP in `proxyConfigTypeMap`. Accept upstream changes to `ProxyBaseConfig`. Reject new proxy type registrations. |
+| `pkg/config/v1/proxy.go` | Keep TCP/UDP/STCP/SUDP in `proxyConfigTypeMap`. Accept upstream changes to `ProxyBaseConfig`. Reject HTTP/HTTPS/TCPMUX/XTCP proxy type registrations. |
 | `pkg/config/v1/visitor.go` | Keep only STCP/SUDP in `visitorConfigTypeMap`. Reject XTCP re-addition. |
 | `pkg/config/v1/server.go` | Keep stripped `ServerConfig`. Accept changes to transport/auth fields. Reject KCP, vhost, SSH, dashboard fields. |
 | `pkg/config/v1/client.go` | Keep stripped `ClientCommonConfig`. Accept transport/auth changes. Reject NatHoleSTUNServer, VirtualNet, WebServer. |

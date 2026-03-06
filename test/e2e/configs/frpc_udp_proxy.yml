@@ -1,0 +1,13 @@
+serverAddr: "127.0.0.1"
+serverPort: 7000
+auth:
+  token: "test123"
+
+proxies:
+  - name: "udp_test"
+    type: "udp"
+    localIP: "127.0.0.1"
+    localPort: 53
+    remotePort: 6053
+    transport:
+      useEncryption: true

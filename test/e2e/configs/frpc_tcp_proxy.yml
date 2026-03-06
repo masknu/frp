@@ -1,0 +1,13 @@
+serverAddr: "127.0.0.1"
+serverPort: 7000
+auth:
+  token: "test123"
+
+proxies:
+  - name: "tcp_test"
+    type: "tcp"
+    localIP: "127.0.0.1"
+    localPort: 22
+    remotePort: 6022
+    transport:
+      useEncryption: true

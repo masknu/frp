@@ -11,6 +11,8 @@ type ProxyDefinition struct {
 	Name string `json:"name"`
 	Type string `json:"type"`
 
+	TCP  *v1.TCPProxyConfig  `json:"tcp,omitempty"`
+	UDP  *v1.UDPProxyConfig  `json:"udp,omitempty"`
 	STCP *v1.STCPProxyConfig `json:"stcp,omitempty"`
 	SUDP *v1.SUDPProxyConfig `json:"sudp,omitempty"`
 }
@@ -60,6 +62,10 @@ func ProxyDefinitionFromConfigurer(cfg v1.ProxyConfigurer) (ProxyDefinition, err
 	}
 
 	switch c := cfg.(type) {
+	case *v1.TCPProxyConfig:
+		payload.TCP = c
+	case *v1.UDPProxyConfig:
+		payload.UDP = c
 	case *v1.STCPProxyConfig:
 		payload.STCP = c
 	case *v1.SUDPProxyConfig:
@@ -76,6 +82,16 @@ func (p *ProxyDefinition) activeBlock() (v1.ProxyConfigurer, string, int) {
 	var block v1.ProxyConfigurer
 	var blockType string
 
+	if p.TCP != nil {
+		count++
+		block = p.TCP
+		blockType = "tcp"
+	}
+	if p.UDP != nil {
+		count++
+		block = p.UDP
+		blockType = "udp"
+	}
 	if p.STCP != nil {
 		count++
 		block = p.STCP
@@ -92,7 +108,7 @@ func (p *ProxyDefinition) activeBlock() (v1.ProxyConfigurer, string, int) {
 
 func IsProxyType(typ string) bool {
 	switch typ {
-	case "stcp", "sudp":
+	case "tcp", "udp", "stcp", "sudp":
 		return true
 	default:
 		return false

@@ -78,6 +78,10 @@ func ValidateProxyConfigurerForClient(c v1.ProxyConfigurer) error {
 	}
 
 	switch c.(type) {
+	case *v1.TCPProxyConfig:
+		return nil
+	case *v1.UDPProxyConfig:
+		return nil
 	case *v1.STCPProxyConfig:
 		return nil
 	case *v1.SUDPProxyConfig:
@@ -93,6 +97,10 @@ func ValidateProxyConfigurerForServer(c v1.ProxyConfigurer, s *v1.ServerConfig) 
 	}
 
 	switch c.(type) {
+	case *v1.TCPProxyConfig:
+		return nil
+	case *v1.UDPProxyConfig:
+		return nil
 	case *v1.STCPProxyConfig:
 		return nil
 	case *v1.SUDPProxyConfig:

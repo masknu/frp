@@ -29,6 +29,8 @@ import (
 )
 
 var proxyTypes = []v1.ProxyType{
+	v1.ProxyTypeTCP,
+	v1.ProxyTypeUDP,
 	v1.ProxyTypeSTCP,
 	v1.ProxyTypeSUDP,
 }

@@ -27,8 +27,6 @@ import (
 
 // Preserved for backward compatibility - these constants may be referenced elsewhere.
 const (
-	ProxyTypeTCP    ProxyType = "tcp"
-	ProxyTypeUDP    ProxyType = "udp"
 	ProxyTypeTCPMUX ProxyType = "tcpmux"
 	ProxyTypeHTTP   ProxyType = "http"
 	ProxyTypeHTTPS  ProxyType = "https"
@@ -238,11 +236,15 @@ type ProxyConfigurer interface {
 type ProxyType string
 
 const (
+	ProxyTypeTCP  ProxyType = "tcp"
+	ProxyTypeUDP  ProxyType = "udp"
 	ProxyTypeSTCP ProxyType = "stcp"
 	ProxyTypeSUDP ProxyType = "sudp"
 )
 
 var proxyConfigTypeMap = map[ProxyType]reflect.Type{
+	ProxyTypeTCP:  reflect.TypeOf(TCPProxyConfig{}),
+	ProxyTypeUDP:  reflect.TypeOf(UDPProxyConfig{}),
 	ProxyTypeSTCP: reflect.TypeOf(STCPProxyConfig{}),
 	ProxyTypeSUDP: reflect.TypeOf(SUDPProxyConfig{}),
 }
@@ -255,6 +257,58 @@ func NewProxyConfigurerByType(proxyType ProxyType) ProxyConfigurer {
 	pc := reflect.New(v).Interface().(ProxyConfigurer)
 	pc.GetBaseConfig().Type = string(proxyType)
 	return pc
+}
+
+var _ ProxyConfigurer = &TCPProxyConfig{}
+
+type TCPProxyConfig struct {
+	ProxyBaseConfig
+
+	RemotePort int `json:"remotePort,omitempty"`
+}
+
+func (c *TCPProxyConfig) MarshalToMsg(m *msg.NewProxy) {
+	c.ProxyBaseConfig.MarshalToMsg(m)
+
+	m.RemotePort = c.RemotePort
+}
+
+func (c *TCPProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
+	c.ProxyBaseConfig.UnmarshalFromMsg(m)
+
+	c.RemotePort = m.RemotePort
+}
+
+func (c *TCPProxyConfig) Clone() ProxyConfigurer {
+	out := *c
+	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
+	return &out
+}
+
+var _ ProxyConfigurer = &UDPProxyConfig{}
+
+type UDPProxyConfig struct {
+	ProxyBaseConfig
+
+	RemotePort int `json:"remotePort,omitempty"`
+}
+
+func (c *UDPProxyConfig) MarshalToMsg(m *msg.NewProxy) {
+	c.ProxyBaseConfig.MarshalToMsg(m)
+
+	m.RemotePort = c.RemotePort
+}
+
+func (c *UDPProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
+	c.ProxyBaseConfig.UnmarshalFromMsg(m)
+
+	c.RemotePort = m.RemotePort
+}
+
+func (c *UDPProxyConfig) Clone() ProxyConfigurer {
+	out := *c
+	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
+	return &out
 }
 
 var _ ProxyConfigurer = &STCPProxyConfig{}
