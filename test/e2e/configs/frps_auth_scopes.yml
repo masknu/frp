@@ -1,0 +1,5 @@
+bindPort: 7000
+auth:
+  token: "test123"
+  additionalScopes:
+    - NewWorkConns

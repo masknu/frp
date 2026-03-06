@@ -31,8 +31,9 @@ This is a **stripped-down AV-safe build** of FRP containing **TCP, UDP, STCP, an
 
 - **TCP proxy** (server + client) for basic TCP port forwarding
 - **UDP proxy** (server + client) for basic UDP port forwarding
-- **STCP proxy** (server + client + visitor) with encryption/compression
-- **SUDP proxy** (server + client + visitor) with encryption/compression
+- **STCP proxy** (server + client + visitor) with secretKey, encryption/compression
+- **SUDP proxy** (server + client + visitor) with secretKey, encryption/compression
+- **Auth additionalScopes** (`HeartBeats`, `NewWorkConns`) for signing work connections and heartbeats
 - **TCP transport** (default, with TLS support)
 - **QUIC transport** (server listener + client connector)
 - **Token authentication** (`pkg/auth/token.go`)

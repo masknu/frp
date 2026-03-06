@@ -1,0 +1,16 @@
+serverAddr: "127.0.0.1"
+serverPort: 7000
+auth:
+  token: "test123"
+  additionalScopes:
+    - NewWorkConns
+
+visitors:
+  - name: "stcp_visitor"
+    type: "stcp"
+    serverName: "stcp_test"
+    secretKey: "mysecret"
+    bindAddr: "127.0.0.1"
+    bindPort: 6000
+    transport:
+      useEncryption: true
