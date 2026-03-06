@@ -24,15 +24,11 @@ import (
 var (
 	SupportedTransportProtocols = []string{
 		"tcp",
-		"kcp",
 		"quic",
-		"websocket",
-		"wss",
 	}
 
 	SupportedAuthMethods = []v1.AuthMethod{
 		"token",
-		"oidc",
 	}
 
 	SupportedAuthAdditionalScopes = []v1.AuthScope{

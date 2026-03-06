@@ -20,13 +20,7 @@ import (
 	"github.com/fatedier/frp/pkg/util/jsonx"
 )
 
-const (
-	VisitorPluginVirtualNet = "virtual_net"
-)
-
-var visitorPluginOptionsTypeMap = map[string]reflect.Type{
-	VisitorPluginVirtualNet: reflect.TypeOf(VirtualNetVisitorPluginOptions{}),
-}
+var visitorPluginOptionsTypeMap = map[string]reflect.Type{}
 
 type VisitorPluginOptions interface {
 	Complete()
@@ -57,19 +51,4 @@ func (c *TypedVisitorPluginOptions) UnmarshalJSON(b []byte) error {
 
 func (c *TypedVisitorPluginOptions) MarshalJSON() ([]byte, error) {
 	return jsonx.Marshal(c.VisitorPluginOptions)
-}
-
-type VirtualNetVisitorPluginOptions struct {
-	Type          string `json:"type"`
-	DestinationIP string `json:"destinationIP"`
-}
-
-func (o *VirtualNetVisitorPluginOptions) Complete() {}
-
-func (o *VirtualNetVisitorPluginOptions) Clone() VisitorPluginOptions {
-	if o == nil {
-		return nil
-	}
-	out := *o
-	return &out
 }

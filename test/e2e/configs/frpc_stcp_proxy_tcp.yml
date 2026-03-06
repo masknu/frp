@@ -1,0 +1,13 @@
+serverAddr: "127.0.0.1"
+serverPort: 7000
+auth:
+  token: "test123"
+
+proxies:
+  - name: "stcp_test"
+    type: "stcp"
+    secretKey: "mysecret"
+    localIP: "127.0.0.1"
+    localPort: 22
+    transport:
+      useEncryption: true

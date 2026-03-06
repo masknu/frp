@@ -74,13 +74,11 @@ type VisitorType string
 
 const (
 	VisitorTypeSTCP VisitorType = "stcp"
-	VisitorTypeXTCP VisitorType = "xtcp"
 	VisitorTypeSUDP VisitorType = "sudp"
 )
 
 var visitorConfigTypeMap = map[VisitorType]reflect.Type{
 	VisitorTypeSTCP: reflect.TypeOf(STCPVisitorConfig{}),
-	VisitorTypeXTCP: reflect.TypeOf(XTCPVisitorConfig{}),
 	VisitorTypeSUDP: reflect.TypeOf(SUDPVisitorConfig{}),
 }
 
@@ -138,34 +136,3 @@ func (c *SUDPVisitorConfig) Clone() VisitorConfigurer {
 	return &out
 }
 
-var _ VisitorConfigurer = &XTCPVisitorConfig{}
-
-type XTCPVisitorConfig struct {
-	VisitorBaseConfig
-
-	Protocol          string `json:"protocol,omitempty"`
-	KeepTunnelOpen    bool   `json:"keepTunnelOpen,omitempty"`
-	MaxRetriesAnHour  int    `json:"maxRetriesAnHour,omitempty"`
-	MinRetryInterval  int    `json:"minRetryInterval,omitempty"`
-	FallbackTo        string `json:"fallbackTo,omitempty"`
-	FallbackTimeoutMs int    `json:"fallbackTimeoutMs,omitempty"`
-
-	// NatTraversal configuration for NAT traversal
-	NatTraversal *NatTraversalConfig `json:"natTraversal,omitempty"`
-}
-
-func (c *XTCPVisitorConfig) Complete() {
-	c.VisitorBaseConfig.Complete()
-
-	c.Protocol = util.EmptyOr(c.Protocol, "quic")
-	c.MaxRetriesAnHour = util.EmptyOr(c.MaxRetriesAnHour, 8)
-	c.MinRetryInterval = util.EmptyOr(c.MinRetryInterval, 90)
-	c.FallbackTimeoutMs = util.EmptyOr(c.FallbackTimeoutMs, 1000)
-}
-
-func (c *XTCPVisitorConfig) Clone() VisitorConfigurer {
-	out := *c
-	out.VisitorBaseConfig = c.VisitorBaseConfig.Clone()
-	out.NatTraversal = c.NatTraversal.Clone()
-	return &out
-}

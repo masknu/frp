@@ -30,7 +30,6 @@ import (
 	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/apimachinery/pkg/util/yaml"
 
-	"github.com/fatedier/frp/pkg/config/legacy"
 	v1 "github.com/fatedier/frp/pkg/config/v1"
 	"github.com/fatedier/frp/pkg/config/v1/validation"
 	"github.com/fatedier/frp/pkg/msg"
@@ -293,34 +292,17 @@ func NewProxyConfigurerFromMsg(m *msg.NewProxy, serverCfg *v1.ServerConfig) (v1.
 }
 
 func LoadServerConfig(path string, strict bool) (*v1.ServerConfig, bool, error) {
-	var (
-		svrCfg         *v1.ServerConfig
-		isLegacyFormat bool
-	)
-	// detect legacy ini format
 	if DetectLegacyINIFormatFromFile(path) {
-		content, err := legacy.GetRenderedConfFromFile(path)
-		if err != nil {
-			return nil, true, err
-		}
-		legacyCfg, err := legacy.UnmarshalServerConfFromIni(content)
-		if err != nil {
-			return nil, true, err
-		}
-		svrCfg = legacy.Convert_ServerCommonConf_To_v1(&legacyCfg)
-		isLegacyFormat = true
-	} else {
-		svrCfg = &v1.ServerConfig{}
-		if err := LoadConfigureFromFile(path, svrCfg, strict); err != nil {
-			return nil, false, err
-		}
+		return nil, true, fmt.Errorf("legacy INI format is no longer supported, please use TOML/YAML/JSON format")
 	}
-	if svrCfg != nil {
-		if err := svrCfg.Complete(); err != nil {
-			return nil, isLegacyFormat, err
-		}
+	svrCfg := &v1.ServerConfig{}
+	if err := LoadConfigureFromFile(path, svrCfg, strict); err != nil {
+		return nil, false, err
 	}
-	return svrCfg, isLegacyFormat, nil
+	if err := svrCfg.Complete(); err != nil {
+		return nil, false, err
+	}
+	return svrCfg, false, nil
 }
 
 // ClientConfigLoadResult contains the result of loading a client configuration file.
@@ -350,30 +332,19 @@ func LoadClientConfigResult(path string, strict bool) (*ClientConfigLoadResult, 
 	}
 
 	if DetectLegacyINIFormatFromFile(path) {
-		legacyCommon, legacyProxyCfgs, legacyVisitorCfgs, err := legacy.ParseClientConfig(path)
-		if err != nil {
-			return nil, err
-		}
-		result.Common = legacy.Convert_ClientCommonConf_To_v1(&legacyCommon)
-		for _, c := range legacyProxyCfgs {
-			result.Proxies = append(result.Proxies, legacy.Convert_ProxyConf_To_v1(c))
-		}
-		for _, c := range legacyVisitorCfgs {
-			result.Visitors = append(result.Visitors, legacy.Convert_VisitorConf_To_v1(c))
-		}
-		result.IsLegacyFormat = true
-	} else {
-		allCfg := v1.ClientConfig{}
-		if err := LoadConfigureFromFile(path, &allCfg, strict); err != nil {
-			return nil, err
-		}
-		result.Common = &allCfg.ClientCommonConfig
-		for _, c := range allCfg.Proxies {
-			result.Proxies = append(result.Proxies, c.ProxyConfigurer)
-		}
-		for _, c := range allCfg.Visitors {
-			result.Visitors = append(result.Visitors, c.VisitorConfigurer)
-		}
+		return nil, fmt.Errorf("legacy INI format is no longer supported, please use TOML/YAML/JSON format")
+	}
+
+	allCfg := v1.ClientConfig{}
+	if err := LoadConfigureFromFile(path, &allCfg, strict); err != nil {
+		return nil, err
+	}
+	result.Common = &allCfg.ClientCommonConfig
+	for _, c := range allCfg.Proxies {
+		result.Proxies = append(result.Proxies, c.ProxyConfigurer)
+	}
+	for _, c := range allCfg.Visitors {
+		result.Visitors = append(result.Visitors, c.VisitorConfigurer)
 	}
 
 	// Load additional config from includes.

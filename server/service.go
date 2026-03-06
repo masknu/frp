@@ -15,12 +15,10 @@
 package server
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"fmt"
 	"net"
-	"net/http"
 	"os"
 	"strconv"
 	"time"
@@ -33,22 +31,15 @@ import (
 
 	"github.com/fatedier/frp/pkg/auth"
 	v1 "github.com/fatedier/frp/pkg/config/v1"
-	modelmetrics "github.com/fatedier/frp/pkg/metrics"
 	"github.com/fatedier/frp/pkg/msg"
-	"github.com/fatedier/frp/pkg/nathole"
 	plugin "github.com/fatedier/frp/pkg/plugin/server"
-	"github.com/fatedier/frp/pkg/ssh"
 	"github.com/fatedier/frp/pkg/transport"
-	httppkg "github.com/fatedier/frp/pkg/util/http"
 	"github.com/fatedier/frp/pkg/util/log"
 	netpkg "github.com/fatedier/frp/pkg/util/net"
-	"github.com/fatedier/frp/pkg/util/tcpmux"
 	"github.com/fatedier/frp/pkg/util/util"
 	"github.com/fatedier/frp/pkg/util/version"
-	"github.com/fatedier/frp/pkg/util/vhost"
 	"github.com/fatedier/frp/pkg/util/xlog"
 	"github.com/fatedier/frp/server/controller"
-	"github.com/fatedier/frp/server/group"
 	"github.com/fatedier/frp/server/metrics"
 	"github.com/fatedier/frp/server/ports"
 	"github.com/fatedier/frp/server/proxy"
@@ -57,8 +48,7 @@ import (
 )
 
 const (
-	connReadTimeout       time.Duration = 10 * time.Second
-	vhostReadWriteTimeout time.Duration = 30 * time.Second
+	connReadTimeout time.Duration = 10 * time.Second
 )
 
 func init() {
@@ -79,20 +69,11 @@ type Service struct {
 	// Accept connections from client
 	listener net.Listener
 
-	// Accept connections using kcp
-	kcpListener net.Listener
-
 	// Accept connections using quic
 	quicListener *quic.Listener
 
-	// Accept connections using websocket
-	websocketListener net.Listener
-
 	// Accept frp tls connections
 	tlsListener net.Listener
-
-	// Accept pipe connections from ssh tunnel gateway
-	sshTunnelListener *netpkg.InternalListener
 
 	// Manage all controllers
 	ctlManager *ControlManager
@@ -106,16 +87,8 @@ type Service struct {
 	// Manage all plugins
 	pluginManager *plugin.Manager
 
-	// HTTP vhost router
-	httpVhostRouter *vhost.Routers
-
 	// All resource managers and controllers
 	rc *controller.ResourceController
-
-	// web server for dashboard UI and apis
-	webServer *httppkg.Server
-
-	sshTunnelGateway *ssh.Gateway
 
 	// Auth runtime and encryption materials
 	auth *auth.ServerAuth
@@ -139,20 +112,6 @@ func NewService(cfg *v1.ServerConfig) (*Service, error) {
 		return nil, err
 	}
 
-	var webServer *httppkg.Server
-	if cfg.WebServer.Port > 0 {
-		ws, err := httppkg.NewServer(cfg.WebServer)
-		if err != nil {
-			return nil, err
-		}
-		webServer = ws
-
-		modelmetrics.EnableMem()
-		if cfg.EnablePrometheus {
-			modelmetrics.EnablePrometheus()
-		}
-	}
-
 	authRuntime, err := auth.BuildServerAuth(&cfg.Auth)
 	if err != nil {
 		return nil, err
@@ -168,32 +127,10 @@ func NewService(cfg *v1.ServerConfig) (*Service, error) {
 			TCPPortManager: ports.NewManager("tcp", cfg.ProxyBindAddr, cfg.AllowPorts),
 			UDPPortManager: ports.NewManager("udp", cfg.ProxyBindAddr, cfg.AllowPorts),
 		},
-		sshTunnelListener: netpkg.NewInternalListener(),
-		httpVhostRouter:   vhost.NewRouters(),
-		auth:              authRuntime,
-		webServer:         webServer,
-		tlsConfig:         tlsConfig,
-		cfg:               cfg,
-		ctx:               context.Background(),
-	}
-	if webServer != nil {
-		webServer.RouteRegister(svr.registerRouteHandlers)
-	}
-
-	// Create tcpmux httpconnect multiplexer.
-	if cfg.TCPMuxHTTPConnectPort > 0 {
-		var l net.Listener
-		address := net.JoinHostPort(cfg.ProxyBindAddr, strconv.Itoa(cfg.TCPMuxHTTPConnectPort))
-		l, err = net.Listen("tcp", address)
-		if err != nil {
-			return nil, fmt.Errorf("create server listener error, %v", err)
-		}
-
-		svr.rc.TCPMuxHTTPConnectMuxer, err = tcpmux.NewHTTPConnectTCPMuxer(l, cfg.TCPMuxPassthrough, vhostReadWriteTimeout)
-		if err != nil {
-			return nil, fmt.Errorf("create vhost tcpMuxer error, %v", err)
-		}
-		log.Infof("tcpmux httpconnect multiplexer listen on %s, passthough: %v", address, cfg.TCPMuxPassthrough)
+		auth:      authRuntime,
+		tlsConfig: tlsConfig,
+		cfg:       cfg,
+		ctx:       context.Background(),
 	}
 
 	// Init all plugins
@@ -202,31 +139,6 @@ func NewService(cfg *v1.ServerConfig) (*Service, error) {
 		log.Infof("plugin [%s] has been registered", p.Name)
 	}
 	svr.rc.PluginManager = svr.pluginManager
-
-	// Init group controller
-	svr.rc.TCPGroupCtl = group.NewTCPGroupCtl(svr.rc.TCPPortManager)
-
-	// Init HTTP group controller
-	svr.rc.HTTPGroupCtl = group.NewHTTPGroupController(svr.httpVhostRouter)
-
-	// Init TCP mux group controller
-	svr.rc.TCPMuxGroupCtl = group.NewTCPMuxGroupCtl(svr.rc.TCPMuxHTTPConnectMuxer)
-
-	// Init 404 not found page
-	vhost.NotFoundPagePath = cfg.Custom404Page
-
-	var (
-		httpMuxOn  bool
-		httpsMuxOn bool
-	)
-	if cfg.BindAddr == cfg.ProxyBindAddr {
-		if cfg.BindPort == cfg.VhostHTTPPort {
-			httpMuxOn = true
-		}
-		if cfg.BindPort == cfg.VhostHTTPSPort {
-			httpsMuxOn = true
-		}
-	}
 
 	// Listen for accepting connections from client.
 	address := net.JoinHostPort(cfg.BindAddr, strconv.Itoa(cfg.BindPort))
@@ -245,16 +157,6 @@ func NewService(cfg *v1.ServerConfig) (*Service, error) {
 	svr.listener = ln
 	log.Infof("frps tcp listen on %s", address)
 
-	// Listen for accepting connections from client using kcp protocol.
-	if cfg.KCPBindPort > 0 {
-		address := net.JoinHostPort(cfg.BindAddr, strconv.Itoa(cfg.KCPBindPort))
-		svr.kcpListener, err = netpkg.ListenKcp(address)
-		if err != nil {
-			return nil, fmt.Errorf("listen on kcp udp address %s error: %v", address, err)
-		}
-		log.Infof("frps kcp listen on udp %s", address)
-	}
-
 	if cfg.QUICBindPort > 0 {
 		address := net.JoinHostPort(cfg.BindAddr, strconv.Itoa(cfg.QUICBindPort))
 		quicTLSCfg := tlsConfig.Clone()
@@ -270,85 +172,11 @@ func NewService(cfg *v1.ServerConfig) (*Service, error) {
 		log.Infof("frps quic listen on %s", address)
 	}
 
-	if cfg.SSHTunnelGateway.BindPort > 0 {
-		sshGateway, err := ssh.NewGateway(cfg.SSHTunnelGateway, cfg.BindAddr, svr.sshTunnelListener)
-		if err != nil {
-			return nil, fmt.Errorf("create ssh gateway error: %v", err)
-		}
-		svr.sshTunnelGateway = sshGateway
-		log.Infof("frps sshTunnelGateway listen on port %d", cfg.SSHTunnelGateway.BindPort)
-	}
-
-	// Listen for accepting connections from client using websocket protocol.
-	websocketPrefix := []byte("GET " + netpkg.FrpWebsocketPath)
-	websocketLn := svr.muxer.Listen(0, uint32(len(websocketPrefix)), func(data []byte) bool {
-		return bytes.Equal(data, websocketPrefix)
-	})
-	svr.websocketListener = netpkg.NewWebsocketListener(websocketLn)
-
-	// Create http vhost muxer.
-	if cfg.VhostHTTPPort > 0 {
-		rp := vhost.NewHTTPReverseProxy(vhost.HTTPReverseProxyOptions{
-			ResponseHeaderTimeoutS: cfg.VhostHTTPTimeout,
-		}, svr.httpVhostRouter)
-		svr.rc.HTTPReverseProxy = rp
-
-		address := net.JoinHostPort(cfg.ProxyBindAddr, strconv.Itoa(cfg.VhostHTTPPort))
-		server := &http.Server{
-			Addr:              address,
-			Handler:           rp,
-			ReadHeaderTimeout: 60 * time.Second,
-		}
-		var l net.Listener
-		if httpMuxOn {
-			l = svr.muxer.ListenHTTP(1)
-		} else {
-			l, err = net.Listen("tcp", address)
-			if err != nil {
-				return nil, fmt.Errorf("create vhost http listener error, %v", err)
-			}
-		}
-		go func() {
-			_ = server.Serve(l)
-		}()
-		log.Infof("http service listen on %s", address)
-	}
-
-	// Create https vhost muxer.
-	if cfg.VhostHTTPSPort > 0 {
-		var l net.Listener
-		if httpsMuxOn {
-			l = svr.muxer.ListenHTTPS(1)
-		} else {
-			address := net.JoinHostPort(cfg.ProxyBindAddr, strconv.Itoa(cfg.VhostHTTPSPort))
-			l, err = net.Listen("tcp", address)
-			if err != nil {
-				return nil, fmt.Errorf("create server listener error, %v", err)
-			}
-			log.Infof("https service listen on %s", address)
-		}
-
-		svr.rc.VhostHTTPSMuxer, err = vhost.NewHTTPSMuxer(l, vhostReadWriteTimeout)
-		if err != nil {
-			return nil, fmt.Errorf("create vhost httpsMuxer error, %v", err)
-		}
-
-		// Init HTTPS group controller after HTTPSMuxer is created
-		svr.rc.HTTPSGroupCtl = group.NewHTTPSGroupController(svr.rc.VhostHTTPSMuxer)
-	}
-
 	// frp tls listener
 	svr.tlsListener = svr.muxer.Listen(2, 1, func(data []byte) bool {
-		// tls first byte can be 0x16 only when vhost https port is not same with bind port
 		return int(data[0]) == netpkg.FRPTLSHeadByte || int(data[0]) == 0x16
 	})
 
-	// Create nat hole controller.
-	nc, err := nathole.NewController(time.Duration(cfg.NatHoleAnalysisDataReserveHours) * time.Hour)
-	if err != nil {
-		return nil, fmt.Errorf("create nat hole controller error, %v", err)
-	}
-	svr.rc.NatHoleController = nc
 	return svr, nil
 }
 
@@ -357,34 +185,10 @@ func (svr *Service) Run(ctx context.Context) {
 	svr.ctx = ctx
 	svr.cancel = cancel
 
-	// run dashboard web server.
-	if svr.webServer != nil {
-		go func() {
-			log.Infof("dashboard listen on %s", svr.webServer.Address())
-			if err := svr.webServer.Run(); err != nil {
-				log.Warnf("dashboard server exit with error: %v", err)
-			}
-		}()
-	}
-
-	go svr.HandleListener(svr.sshTunnelListener, true)
-
-	if svr.kcpListener != nil {
-		go svr.HandleListener(svr.kcpListener, false)
-	}
 	if svr.quicListener != nil {
 		go svr.HandleQUICListener(svr.quicListener)
 	}
-	go svr.HandleListener(svr.websocketListener, false)
 	go svr.HandleListener(svr.tlsListener, false)
-
-	if svr.rc.NatHoleController != nil {
-		go svr.rc.NatHoleController.CleanWorker(svr.ctx)
-	}
-
-	if svr.sshTunnelGateway != nil {
-		go svr.sshTunnelGateway.Run()
-	}
 
 	svr.HandleListener(svr.listener, false)
 
@@ -396,29 +200,14 @@ func (svr *Service) Run(ctx context.Context) {
 }
 
 func (svr *Service) Close() error {
-	if svr.kcpListener != nil {
-		svr.kcpListener.Close()
-	}
 	if svr.quicListener != nil {
 		svr.quicListener.Close()
-	}
-	if svr.websocketListener != nil {
-		svr.websocketListener.Close()
 	}
 	if svr.tlsListener != nil {
 		svr.tlsListener.Close()
 	}
-	if svr.sshTunnelListener != nil {
-		svr.sshTunnelListener.Close()
-	}
 	if svr.listener != nil {
 		svr.listener.Close()
-	}
-	if svr.webServer != nil {
-		svr.webServer.Close()
-	}
-	if svr.sshTunnelGateway != nil {
-		svr.sshTunnelGateway.Close()
 	}
 	svr.rc.Close()
 	svr.muxer.Close()

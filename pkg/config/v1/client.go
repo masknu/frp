@@ -46,8 +46,6 @@ type ClientCommonConfig struct {
 	// ServerPort specifies the port to connect to the server on. By default,
 	// this value is 7000.
 	ServerPort int `json:"serverPort,omitempty"`
-	// STUN server to help penetrate NAT hole.
-	NatHoleSTUNServer string `json:"natHoleStunServer,omitempty"`
 	// DNSServer specifies a DNS server address for FRPC to use. If this value
 	// is "", the default DNS will be used.
 	DNSServer string `json:"dnsServer,omitempty"`
@@ -60,10 +58,8 @@ type ClientCommonConfig struct {
 	// set.
 	Start []string `json:"start,omitempty"`
 
-	Log        LogConfig             `json:"log,omitempty"`
-	WebServer  WebServerConfig       `json:"webServer,omitempty"`
-	Transport  ClientTransportConfig `json:"transport,omitempty"`
-	VirtualNet VirtualNetConfig      `json:"virtualNet,omitempty"`
+	Log       LogConfig             `json:"log,omitempty"`
+	Transport ClientTransportConfig `json:"transport,omitempty"`
 
 	// FeatureGates specifies a set of feature gates to enable or disable.
 	// This can be used to enable alpha/beta features or disable default features.
@@ -86,14 +82,12 @@ func (c *ClientCommonConfig) Complete() error {
 	c.ServerAddr = util.EmptyOr(c.ServerAddr, "0.0.0.0")
 	c.ServerPort = util.EmptyOr(c.ServerPort, 7000)
 	c.LoginFailExit = util.EmptyOr(c.LoginFailExit, lo.ToPtr(true))
-	c.NatHoleSTUNServer = util.EmptyOr(c.NatHoleSTUNServer, "stun.easyvoip.com:3478")
 
 	if err := c.Auth.Complete(); err != nil {
 		return err
 	}
 	c.Log.Complete()
 	c.Transport.Complete()
-	c.WebServer.Complete()
 
 	c.UDPPacketSize = util.EmptyOr(c.UDPPacketSize, 1500)
 	return nil
@@ -101,8 +95,7 @@ func (c *ClientCommonConfig) Complete() error {
 
 type ClientTransportConfig struct {
 	// Protocol specifies the protocol to use when interacting with the server.
-	// Valid values are "tcp", "kcp", "quic", "websocket" and "wss". By default, this value
-	// is "tcp".
+	// Valid values are "tcp" and "quic". By default, this value is "tcp".
 	Protocol string `json:"protocol,omitempty"`
 	// The maximum amount of time a dial to server will wait for a connect to complete.
 	DialServerTimeout int64 `json:"dialServerTimeout,omitempty"`
@@ -182,9 +175,7 @@ func (c *TLSClientConfig) Complete() {
 
 type AuthClientConfig struct {
 	// Method specifies what authentication method to use to
-	// authenticate frpc with frps. If "token" is specified - token will be
-	// read into login message. If "oidc" is specified - OIDC (Open ID Connect)
-	// token will be issued using OIDC settings. By default, this value is "token".
+	// authenticate frpc with frps. By default, this value is "token".
 	Method AuthMethod `json:"method,omitempty"`
 	// Specify whether to include auth info in additional scope.
 	// Current supported scopes are: "HeartBeats", "NewWorkConns".
@@ -195,48 +186,10 @@ type AuthClientConfig struct {
 	Token string `json:"token,omitempty"`
 	// TokenSource specifies a dynamic source for the authorization token.
 	// This is mutually exclusive with Token field.
-	TokenSource *ValueSource         `json:"tokenSource,omitempty"`
-	OIDC        AuthOIDCClientConfig `json:"oidc,omitempty"`
+	TokenSource *ValueSource `json:"tokenSource,omitempty"`
 }
 
 func (c *AuthClientConfig) Complete() error {
 	c.Method = util.EmptyOr(c.Method, "token")
 	return nil
-}
-
-type AuthOIDCClientConfig struct {
-	// ClientID specifies the client ID to use to get a token in OIDC authentication.
-	ClientID string `json:"clientID,omitempty"`
-	// ClientSecret specifies the client secret to use to get a token in OIDC
-	// authentication.
-	ClientSecret string `json:"clientSecret,omitempty"`
-	// Audience specifies the audience of the token in OIDC authentication.
-	Audience string `json:"audience,omitempty"`
-	// Scope specifies the scope of the token in OIDC authentication.
-	Scope string `json:"scope,omitempty"`
-	// TokenEndpointURL specifies the URL which implements OIDC Token Endpoint.
-	// It will be used to get an OIDC token.
-	TokenEndpointURL string `json:"tokenEndpointURL,omitempty"`
-	// AdditionalEndpointParams specifies additional parameters to be sent
-	// this field will be transfer to map[string][]string in OIDC token generator.
-	AdditionalEndpointParams map[string]string `json:"additionalEndpointParams,omitempty"`
-
-	// TrustedCaFile specifies the path to a custom CA certificate file
-	// for verifying the OIDC token endpoint's TLS certificate.
-	TrustedCaFile string `json:"trustedCaFile,omitempty"`
-	// InsecureSkipVerify disables TLS certificate verification for the
-	// OIDC token endpoint. Only use this for debugging, not recommended for production.
-	InsecureSkipVerify bool `json:"insecureSkipVerify,omitempty"`
-	// ProxyURL specifies a proxy to use when connecting to the OIDC token endpoint.
-	// Supports http, https, socks5, and socks5h proxy protocols.
-	// If empty, no proxy is used for OIDC connections.
-	ProxyURL string `json:"proxyURL,omitempty"`
-
-	// TokenSource specifies a custom dynamic source for the authorization token.
-	// This is mutually exclusive with every other field of this structure.
-	TokenSource *ValueSource `json:"tokenSource,omitempty"`
-}
-
-type VirtualNetConfig struct {
-	Address string `json:"address,omitempty"`
 }

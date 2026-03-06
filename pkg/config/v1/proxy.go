@@ -25,6 +25,16 @@ import (
 	"github.com/fatedier/frp/pkg/util/util"
 )
 
+// Preserved for backward compatibility - these constants may be referenced elsewhere.
+const (
+	ProxyTypeTCP    ProxyType = "tcp"
+	ProxyTypeUDP    ProxyType = "udp"
+	ProxyTypeTCPMUX ProxyType = "tcpmux"
+	ProxyTypeHTTP   ProxyType = "http"
+	ProxyTypeHTTPS  ProxyType = "https"
+	ProxyTypeXTCP   ProxyType = "xtcp"
+)
+
 type ProxyTransport struct {
 	// UseEncryption controls whether or not communication with the server will
 	// be encrypted. Encryption is done using the tokens supplied in the server
@@ -228,25 +238,13 @@ type ProxyConfigurer interface {
 type ProxyType string
 
 const (
-	ProxyTypeTCP    ProxyType = "tcp"
-	ProxyTypeUDP    ProxyType = "udp"
-	ProxyTypeTCPMUX ProxyType = "tcpmux"
-	ProxyTypeHTTP   ProxyType = "http"
-	ProxyTypeHTTPS  ProxyType = "https"
-	ProxyTypeSTCP   ProxyType = "stcp"
-	ProxyTypeXTCP   ProxyType = "xtcp"
-	ProxyTypeSUDP   ProxyType = "sudp"
+	ProxyTypeSTCP ProxyType = "stcp"
+	ProxyTypeSUDP ProxyType = "sudp"
 )
 
 var proxyConfigTypeMap = map[ProxyType]reflect.Type{
-	ProxyTypeTCP:    reflect.TypeOf(TCPProxyConfig{}),
-	ProxyTypeUDP:    reflect.TypeOf(UDPProxyConfig{}),
-	ProxyTypeHTTP:   reflect.TypeOf(HTTPProxyConfig{}),
-	ProxyTypeHTTPS:  reflect.TypeOf(HTTPSProxyConfig{}),
-	ProxyTypeTCPMUX: reflect.TypeOf(TCPMuxProxyConfig{}),
-	ProxyTypeSTCP:   reflect.TypeOf(STCPProxyConfig{}),
-	ProxyTypeXTCP:   reflect.TypeOf(XTCPProxyConfig{}),
-	ProxyTypeSUDP:   reflect.TypeOf(SUDPProxyConfig{}),
+	ProxyTypeSTCP: reflect.TypeOf(STCPProxyConfig{}),
+	ProxyTypeSUDP: reflect.TypeOf(SUDPProxyConfig{}),
 }
 
 func NewProxyConfigurerByType(proxyType ProxyType) ProxyConfigurer {
@@ -257,186 +255,6 @@ func NewProxyConfigurerByType(proxyType ProxyType) ProxyConfigurer {
 	pc := reflect.New(v).Interface().(ProxyConfigurer)
 	pc.GetBaseConfig().Type = string(proxyType)
 	return pc
-}
-
-var _ ProxyConfigurer = &TCPProxyConfig{}
-
-type TCPProxyConfig struct {
-	ProxyBaseConfig
-
-	RemotePort int `json:"remotePort,omitempty"`
-}
-
-func (c *TCPProxyConfig) MarshalToMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.MarshalToMsg(m)
-
-	m.RemotePort = c.RemotePort
-}
-
-func (c *TCPProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.UnmarshalFromMsg(m)
-
-	c.RemotePort = m.RemotePort
-}
-
-func (c *TCPProxyConfig) Clone() ProxyConfigurer {
-	out := *c
-	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
-	return &out
-}
-
-var _ ProxyConfigurer = &UDPProxyConfig{}
-
-type UDPProxyConfig struct {
-	ProxyBaseConfig
-
-	RemotePort int `json:"remotePort,omitempty"`
-}
-
-func (c *UDPProxyConfig) MarshalToMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.MarshalToMsg(m)
-
-	m.RemotePort = c.RemotePort
-}
-
-func (c *UDPProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.UnmarshalFromMsg(m)
-
-	c.RemotePort = m.RemotePort
-}
-
-func (c *UDPProxyConfig) Clone() ProxyConfigurer {
-	out := *c
-	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
-	return &out
-}
-
-var _ ProxyConfigurer = &HTTPProxyConfig{}
-
-type HTTPProxyConfig struct {
-	ProxyBaseConfig
-	DomainConfig
-
-	Locations         []string         `json:"locations,omitempty"`
-	HTTPUser          string           `json:"httpUser,omitempty"`
-	HTTPPassword      string           `json:"httpPassword,omitempty"`
-	HostHeaderRewrite string           `json:"hostHeaderRewrite,omitempty"`
-	RequestHeaders    HeaderOperations `json:"requestHeaders,omitempty"`
-	ResponseHeaders   HeaderOperations `json:"responseHeaders,omitempty"`
-	RouteByHTTPUser   string           `json:"routeByHTTPUser,omitempty"`
-}
-
-func (c *HTTPProxyConfig) MarshalToMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.MarshalToMsg(m)
-
-	m.CustomDomains = c.CustomDomains
-	m.SubDomain = c.SubDomain
-	m.Locations = c.Locations
-	m.HostHeaderRewrite = c.HostHeaderRewrite
-	m.HTTPUser = c.HTTPUser
-	m.HTTPPwd = c.HTTPPassword
-	m.Headers = c.RequestHeaders.Set
-	m.ResponseHeaders = c.ResponseHeaders.Set
-	m.RouteByHTTPUser = c.RouteByHTTPUser
-}
-
-func (c *HTTPProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.UnmarshalFromMsg(m)
-
-	c.CustomDomains = m.CustomDomains
-	c.SubDomain = m.SubDomain
-	c.Locations = m.Locations
-	c.HostHeaderRewrite = m.HostHeaderRewrite
-	c.HTTPUser = m.HTTPUser
-	c.HTTPPassword = m.HTTPPwd
-	c.RequestHeaders.Set = m.Headers
-	c.ResponseHeaders.Set = m.ResponseHeaders
-	c.RouteByHTTPUser = m.RouteByHTTPUser
-}
-
-func (c *HTTPProxyConfig) Clone() ProxyConfigurer {
-	out := *c
-	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
-	out.DomainConfig = c.DomainConfig.Clone()
-	out.Locations = slices.Clone(c.Locations)
-	out.RequestHeaders = c.RequestHeaders.Clone()
-	out.ResponseHeaders = c.ResponseHeaders.Clone()
-	return &out
-}
-
-var _ ProxyConfigurer = &HTTPSProxyConfig{}
-
-type HTTPSProxyConfig struct {
-	ProxyBaseConfig
-	DomainConfig
-}
-
-func (c *HTTPSProxyConfig) MarshalToMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.MarshalToMsg(m)
-
-	m.CustomDomains = c.CustomDomains
-	m.SubDomain = c.SubDomain
-}
-
-func (c *HTTPSProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.UnmarshalFromMsg(m)
-
-	c.CustomDomains = m.CustomDomains
-	c.SubDomain = m.SubDomain
-}
-
-func (c *HTTPSProxyConfig) Clone() ProxyConfigurer {
-	out := *c
-	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
-	out.DomainConfig = c.DomainConfig.Clone()
-	return &out
-}
-
-type TCPMultiplexerType string
-
-const (
-	TCPMultiplexerHTTPConnect TCPMultiplexerType = "httpconnect"
-)
-
-var _ ProxyConfigurer = &TCPMuxProxyConfig{}
-
-type TCPMuxProxyConfig struct {
-	ProxyBaseConfig
-	DomainConfig
-
-	HTTPUser        string `json:"httpUser,omitempty"`
-	HTTPPassword    string `json:"httpPassword,omitempty"`
-	RouteByHTTPUser string `json:"routeByHTTPUser,omitempty"`
-	Multiplexer     string `json:"multiplexer,omitempty"`
-}
-
-func (c *TCPMuxProxyConfig) MarshalToMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.MarshalToMsg(m)
-
-	m.CustomDomains = c.CustomDomains
-	m.SubDomain = c.SubDomain
-	m.Multiplexer = c.Multiplexer
-	m.HTTPUser = c.HTTPUser
-	m.HTTPPwd = c.HTTPPassword
-	m.RouteByHTTPUser = c.RouteByHTTPUser
-}
-
-func (c *TCPMuxProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.UnmarshalFromMsg(m)
-
-	c.CustomDomains = m.CustomDomains
-	c.SubDomain = m.SubDomain
-	c.Multiplexer = m.Multiplexer
-	c.HTTPUser = m.HTTPUser
-	c.HTTPPassword = m.HTTPPwd
-	c.RouteByHTTPUser = m.RouteByHTTPUser
-}
-
-func (c *TCPMuxProxyConfig) Clone() ProxyConfigurer {
-	out := *c
-	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
-	out.DomainConfig = c.DomainConfig.Clone()
-	return &out
 }
 
 var _ ProxyConfigurer = &STCPProxyConfig{}
@@ -466,40 +284,6 @@ func (c *STCPProxyConfig) Clone() ProxyConfigurer {
 	out := *c
 	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
 	out.AllowUsers = slices.Clone(c.AllowUsers)
-	return &out
-}
-
-var _ ProxyConfigurer = &XTCPProxyConfig{}
-
-type XTCPProxyConfig struct {
-	ProxyBaseConfig
-
-	Secretkey  string   `json:"secretKey,omitempty"`
-	AllowUsers []string `json:"allowUsers,omitempty"`
-
-	// NatTraversal configuration for NAT traversal
-	NatTraversal *NatTraversalConfig `json:"natTraversal,omitempty"`
-}
-
-func (c *XTCPProxyConfig) MarshalToMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.MarshalToMsg(m)
-
-	m.Sk = c.Secretkey
-	m.AllowUsers = c.AllowUsers
-}
-
-func (c *XTCPProxyConfig) UnmarshalFromMsg(m *msg.NewProxy) {
-	c.ProxyBaseConfig.UnmarshalFromMsg(m)
-
-	c.Secretkey = m.Sk
-	c.AllowUsers = m.AllowUsers
-}
-
-func (c *XTCPProxyConfig) Clone() ProxyConfigurer {
-	out := *c
-	out.ProxyBaseConfig = c.ProxyBaseConfig.Clone()
-	out.AllowUsers = slices.Clone(c.AllowUsers)
-	out.NatTraversal = c.NatTraversal.Clone()
 	return &out
 }
 

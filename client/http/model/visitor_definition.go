@@ -13,7 +13,6 @@ type VisitorDefinition struct {
 
 	STCP *v1.STCPVisitorConfig `json:"stcp,omitempty"`
 	SUDP *v1.SUDPVisitorConfig `json:"sudp,omitempty"`
-	XTCP *v1.XTCPVisitorConfig `json:"xtcp,omitempty"`
 }
 
 func (p *VisitorDefinition) Validate(pathName string, isUpdate bool) error {
@@ -65,8 +64,6 @@ func VisitorDefinitionFromConfigurer(cfg v1.VisitorConfigurer) (VisitorDefinitio
 		payload.STCP = c
 	case *v1.SUDPVisitorConfig:
 		payload.SUDP = c
-	case *v1.XTCPVisitorConfig:
-		payload.XTCP = c
 	default:
 		return VisitorDefinition{}, fmt.Errorf("unsupported visitor configurer type %T", cfg)
 	}
@@ -89,17 +86,12 @@ func (p *VisitorDefinition) activeBlock() (v1.VisitorConfigurer, string, int) {
 		block = p.SUDP
 		blockType = "sudp"
 	}
-	if p.XTCP != nil {
-		count++
-		block = p.XTCP
-		blockType = "xtcp"
-	}
 	return block, blockType, count
 }
 
 func IsVisitorType(typ string) bool {
 	switch typ {
-	case "stcp", "sudp", "xtcp":
+	case "stcp", "sudp":
 		return true
 	default:
 		return false

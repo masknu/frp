@@ -31,7 +31,6 @@ type AuthMethod string
 
 const (
 	AuthMethodToken AuthMethod = "token"
-	AuthMethodOIDC  AuthMethod = "oidc"
 )
 
 // QUIC protocol options
@@ -82,22 +81,6 @@ type TLSConfig struct {
 	// ServerName specifies the custom server name of tls certificate. By
 	// default, server name if same to ServerAddr.
 	ServerName string `json:"serverName,omitempty"`
-}
-
-// NatTraversalConfig defines configuration options for NAT traversal
-type NatTraversalConfig struct {
-	// DisableAssistedAddrs disables the use of local network interfaces
-	// for assisted connections during NAT traversal. When enabled,
-	// only STUN-discovered public addresses will be used.
-	DisableAssistedAddrs bool `json:"disableAssistedAddrs,omitempty"`
-}
-
-func (c *NatTraversalConfig) Clone() *NatTraversalConfig {
-	if c == nil {
-		return nil
-	}
-	out := *c
-	return &out
 }
 
 type LogConfig struct {
